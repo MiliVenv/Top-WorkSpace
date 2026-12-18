@@ -43,6 +43,12 @@ public sealed class TaskService : ITaskService, IDisposable
 
         var id = Convert.ToInt32(await cmd.ExecuteScalarAsync());
 
+        // Теги, если переданы
+        if (dto.TagNames is { Count: > 0 })
+        {
+            await AssignTagsAsync(id, dto.TagNames, changedByUserId);
+        }
+
         // Запись в историю создания
         await WriteHistoryAsync(id, changedByUserId, "created", null, $"Задача создана: {dto.Title}");
 
@@ -94,30 +100,10 @@ public sealed class TaskService : ITaskService, IDisposable
         };
 
         // Участники
-        const string partSql = @"
-            SELECT tp.user_id, u.login, u.full_name, tp.participant_role, tp.contribution_pct
-            FROM task_participants tp
-            JOIN users u ON u.id = tp.user_id
-            WHERE tp.task_id = @taskId";
+        await LoadParticipantsAsync(view, taskId);
 
-        using var partCmd = _db.Connection.CreateCommand();
-        partCmd.CommandText = partSql;
-        partCmd.Parameters.AddWithValue("@taskId", taskId);
-
-        using var partReader = await partCmd.ExecuteReaderAsync();
-        while (await partReader.ReadAsync())
-        {
-            view.Participants.Add(new TaskParticipantView
-            {
-                UserId = partReader.GetInt32(partReader.GetOrdinal("user_id")),
-                UserLogin = partReader.GetString(partReader.GetOrdinal("login")),
-                UserFullName = partReader.GetString(partReader.GetOrdinal("full_name")),
-                ParticipantRole = partReader.GetString(partReader.GetOrdinal("participant_role")),
-                ContributionPct = partReader.IsDBNull(partReader.GetOrdinal("contribution_pct"))
-                    ? null
-                    : partReader.GetDecimal(partReader.GetOrdinal("contribution_pct"))
-            });
-        }
+        // Теги
+        await LoadTagsAsync(view, taskId);
 
         return view;
     }
@@ -144,7 +130,7 @@ public sealed class TaskService : ITaskService, IDisposable
         var list = new List<TaskView>();
         while (await reader.ReadAsync())
         {
-            list.Add(new TaskView
+            var view = new TaskView
             {
                 Id = reader.GetInt32(reader.GetOrdinal("id")),
                 ProjectId = projectId,
@@ -158,8 +144,14 @@ public sealed class TaskService : ITaskService, IDisposable
                 PrimaryAssigneeLogin = reader.IsDBNull(reader.GetOrdinal("primary_assignee_login")) ? null : reader.GetString(reader.GetOrdinal("primary_assignee_login")),
                 Priority = reader.GetString(reader.GetOrdinal("priority")),
                 CreatedAt = reader.GetString(reader.GetOrdinal("created_at")),
-                Participants = new()
-            });
+                Participants = new(),
+                Tags = new()
+            };
+
+            await LoadParticipantsAsync(view, view.Id);
+            await LoadTagsAsync(view, view.Id);
+
+            list.Add(view);
         }
         return list;
     }
@@ -212,12 +204,17 @@ public sealed class TaskService : ITaskService, IDisposable
             await WriteHistoryAsync(taskId, changedByUserId, field, oldVal, newVal);
         }
 
+        // Обновить теги, если переданы
+        if (dto.TagNames is not null)
+        {
+            await AssignTagsAsync(taskId, dto.TagNames, changedByUserId);
+        }
+
         return rows > 0;
     }
 
     public async Task<bool> DeleteTaskAsync(int taskId)
     {
-        // При каскадном удалении SQLite автоматически удалит task_participants, task_comments, task_history
         const string sql = "DELETE FROM tasks WHERE id = @id";
         using var cmd = _db.Connection.CreateCommand();
         cmd.CommandText = sql;
@@ -297,6 +294,149 @@ public sealed class TaskService : ITaskService, IDisposable
             TotalPercent = total,
             ErrorMessage = status == "OK" ? null : $"Сумма долей = {total}%, требуется 100%"
         };
+    }
+
+    public async Task<bool> AssignTagsAsync(int taskId, List<string> tagNames, int changedByUserId)
+    {
+        // Удаляем старые теги задачи
+        using (var delCmd = _db.Connection.CreateCommand())
+        {
+            delCmd.CommandText = "DELETE FROM task_tags WHERE task_id = @taskId";
+            delCmd.Parameters.AddWithValue("@taskId", taskId);
+            await delCmd.ExecuteNonQueryAsync();
+        }
+
+        foreach (var tagName in tagNames)
+        {
+            // Находим или создаём тег
+            int tagId;
+            using (var selCmd = _db.Connection.CreateCommand())
+            {
+                selCmd.CommandText = "SELECT id FROM tags WHERE name = @name";
+                selCmd.Parameters.AddWithValue("@name", tagName);
+                var result = await selCmd.ExecuteScalarAsync();
+                if (result is null)
+                {
+                    using var insCmd = _db.Connection.CreateCommand();
+                    insCmd.CommandText = "INSERT INTO tags (name, color_hex) VALUES (@name, '#64748B'); SELECT last_insert_rowid();";
+                    insCmd.Parameters.AddWithValue("@name", tagName);
+                    tagId = Convert.ToInt32(await insCmd.ExecuteScalarAsync());
+                }
+                else
+                {
+                    tagId = Convert.ToInt32(result);
+                }
+            }
+
+            using var linkCmd = _db.Connection.CreateCommand();
+            linkCmd.CommandText = "INSERT OR IGNORE INTO task_tags (task_id, tag_id) VALUES (@taskId, @tagId)";
+            linkCmd.Parameters.AddWithValue("@taskId", taskId);
+            linkCmd.Parameters.AddWithValue("@tagId", tagId);
+            await linkCmd.ExecuteNonQueryAsync();
+        }
+
+        await WriteHistoryAsync(taskId, changedByUserId, "tags", null,
+            $"Обновлены теги: {string.Join(", ", tagNames)}");
+
+        return true;
+    }
+
+    public async Task<List<TagView>> GetAllTagsAsync()
+    {
+        const string sql = "SELECT id, name, color_hex FROM tags ORDER BY name";
+        using var cmd = _db.Connection.CreateCommand();
+        cmd.CommandText = sql;
+
+        using var reader = await cmd.ExecuteReaderAsync();
+        var list = new List<TagView>();
+        while (await reader.ReadAsync())
+        {
+            list.Add(new TagView
+            {
+                Id = reader.GetInt32(reader.GetOrdinal("id")),
+                Name = reader.GetString(reader.GetOrdinal("name")),
+                ColorHex = reader.GetString(reader.GetOrdinal("color_hex"))
+            });
+        }
+        return list;
+    }
+
+    public async Task<List<ProjectTeamView>> GetProjectTeamsAsync()
+    {
+        const string sql = @"
+            SELECT p.id AS project_id, p.name AS project_name,
+                   t.id AS team_id, t.name AS team_name,
+                   pt.access_role
+            FROM project_teams pt
+            JOIN projects p ON p.id = pt.project_id
+            JOIN teams t ON t.id = pt.team_id
+            ORDER BY p.name, t.name";
+
+        using var cmd = _db.Connection.CreateCommand();
+        cmd.CommandText = sql;
+
+        using var reader = await cmd.ExecuteReaderAsync();
+        var list = new List<ProjectTeamView>();
+        while (await reader.ReadAsync())
+        {
+            list.Add(new ProjectTeamView
+            {
+                ProjectId = reader.GetInt32(reader.GetOrdinal("project_id")),
+                ProjectName = reader.GetString(reader.GetOrdinal("project_name")),
+                TeamId = reader.GetInt32(reader.GetOrdinal("team_id")),
+                TeamName = reader.GetString(reader.GetOrdinal("team_name")),
+                AccessRole = reader.GetString(reader.GetOrdinal("access_role"))
+            });
+        }
+        return list;
+    }
+
+    private async Task LoadParticipantsAsync(TaskView view, int taskId)
+    {
+        const string partSql = @"
+            SELECT tp.user_id, u.login, u.full_name, tp.participant_role, tp.contribution_pct
+            FROM task_participants tp
+            JOIN users u ON u.id = tp.user_id
+            WHERE tp.task_id = @taskId";
+
+        using var partCmd = _db.Connection.CreateCommand();
+        partCmd.CommandText = partSql;
+        partCmd.Parameters.AddWithValue("@taskId", taskId);
+
+        using var partReader = await partCmd.ExecuteReaderAsync();
+        while (await partReader.ReadAsync())
+        {
+            view.Participants.Add(new TaskParticipantView
+            {
+                UserId = partReader.GetInt32(partReader.GetOrdinal("user_id")),
+                UserLogin = partReader.GetString(partReader.GetOrdinal("login")),
+                UserFullName = partReader.GetString(partReader.GetOrdinal("full_name")),
+                ParticipantRole = partReader.GetString(partReader.GetOrdinal("participant_role")),
+                ContributionPct = partReader.IsDBNull(partReader.GetOrdinal("contribution_pct"))
+                    ? null
+                    : partReader.GetDecimal(partReader.GetOrdinal("contribution_pct"))
+            });
+        }
+    }
+
+    private async Task LoadTagsAsync(TaskView view, int taskId)
+    {
+        const string tagSql = @"
+            SELECT t.name
+            FROM task_tags tt
+            JOIN tags t ON t.id = tt.tag_id
+            WHERE tt.task_id = @taskId
+            ORDER BY t.name";
+
+        using var tagCmd = _db.Connection.CreateCommand();
+        tagCmd.CommandText = tagSql;
+        tagCmd.Parameters.AddWithValue("@taskId", taskId);
+
+        using var tagReader = await tagCmd.ExecuteReaderAsync();
+        while (await tagReader.ReadAsync())
+        {
+            view.Tags.Add(tagReader.GetString(tagReader.GetOrdinal("name")));
+        }
     }
 
     private async Task WriteHistoryAsync(int taskId, int? changedBy, string fieldName, string? oldValue, string? newValue)

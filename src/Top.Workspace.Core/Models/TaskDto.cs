@@ -16,10 +16,11 @@ public sealed class TaskDto
     public int? PrimaryAssigneeId { get; set; }
     public string Priority { get; set; } = "medium";
     public string? DueDate { get; set; }
+    public List<string>? TagNames { get; set; }
 }
 
 /// <summary>
-/// Полное представление задачи с участниками (для чтения).
+/// Полное представление задачи с участниками и тегами (для чтения).
 /// </summary>
 public sealed class TaskView
 {
@@ -40,6 +41,7 @@ public sealed class TaskView
     public string CreatedAt { get; set; } = string.Empty;
     public string UpdatedAt { get; set; } = string.Empty;
     public List<TaskParticipantView> Participants { get; set; } = new();
+    public List<string> Tags { get; set; } = new();
 }
 
 /// <summary>
@@ -73,4 +75,28 @@ public sealed class ContributionCheckResult
     public bool IsValid { get; set; }
     public decimal TotalPercent { get; set; }
     public string? ErrorMessage { get; set; }
+}
+
+/// <summary>
+/// Информация о теге.
+/// Соответствует таблице <c>tags</c>.
+/// </summary>
+public sealed class TagView
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string ColorHex { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Информация о связи проекта с командой.
+/// Соответствует таблице <c>project_teams</c>.
+/// </summary>
+public sealed class ProjectTeamView
+{
+    public int ProjectId { get; set; }
+    public string ProjectName { get; set; } = string.Empty;
+    public int TeamId { get; set; }
+    public string TeamName { get; set; } = string.Empty;
+    public string AccessRole { get; set; } = string.Empty;
 }

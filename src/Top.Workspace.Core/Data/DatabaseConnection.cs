@@ -15,7 +15,7 @@ public sealed class DatabaseConnection : IDisposable
     {
         _connectionString = databasePath is not null
             ? $"Data Source={databasePath}"
-            : $"Data Source={Environment.GetEnvironmentVariable("TOP_WORKSPACE_DB") ?? "/Users/davidkac/Downloads/practice_databases_pack/TOP_Workspace/top_workspace.db"}";
+            : $"Data Source={Environment.GetEnvironmentVariable("TOP_WORKSPACE_DB") ?? "/Users/davidkac/Downloads/TOP_Workspace/top_workspace.db"}";
     }
 
     public SqliteConnection Connection => _connection ??= new SqliteConnection(_connectionString);

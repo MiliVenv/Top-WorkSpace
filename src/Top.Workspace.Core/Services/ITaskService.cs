@@ -3,15 +3,14 @@ using Top.Workspace.Core.Models;
 namespace Top.Workspace.Core.Services;
 
 /// <summary>
-/// Сервис для работы с задачами: CRUD, назначение участников, контроль долей вклада.
+/// Сервис для работы с задачами: CRUD, назначение участников, теги, контроль долей вклада.
 /// </summary>
 public interface ITaskService
 {
     /// <summary>Создать новую задачу.</summary>
-    /// <exception cref="ArgumentException">Некорректные входные данные.</exception>
     Task<int> CreateTaskAsync(TaskDto dto, int changedByUserId);
 
-    /// <summary>Получить задачу по идентификатору с участниками.</summary>
+    /// <summary>Получить задачу по идентификатору с участниками и тегами.</summary>
     Task<TaskView?> GetTaskByIdAsync(int taskId);
 
     /// <summary>Получить все задачи проекта.</summary>
@@ -20,7 +19,7 @@ public interface ITaskService
     /// <summary>Обновить поля задачи.</summary>
     Task<bool> UpdateTaskAsync(int taskId, TaskDto dto, int changedByUserId);
 
-    /// <summary>Удалить задачу и все связанные записи (участники, комментарии, история).</summary>
+    /// <summary>Удалить задачу и все связанные записи (участники, комментарии, история, теги).</summary>
     Task<bool> DeleteTaskAsync(int taskId);
 
     /// <summary>
@@ -35,4 +34,13 @@ public interface ITaskService
 
     /// <summary>Получить текущую проверку суммы долей вклада для задачи.</summary>
     Task<ContributionCheckResult> CheckContributionAsync(int taskId);
+
+    /// <summary>Назначить теги на задачу.</summary>
+    Task<bool> AssignTagsAsync(int taskId, List<string> tagNames, int changedByUserId);
+
+    /// <summary>Получить все теги.</summary>
+    Task<List<TagView>> GetAllTagsAsync();
+
+    /// <summary>Получить связи проект-команда.</summary>
+    Task<List<ProjectTeamView>> GetProjectTeamsAsync();
 }
