@@ -1,0 +1,38 @@
+using Top.Workspace.Core.Models;
+
+namespace Top.Workspace.Core.Services;
+
+/// <summary>
+/// Сервис для работы с задачами: CRUD, назначение участников, контроль долей вклада.
+/// </summary>
+public interface ITaskService
+{
+    /// <summary>Создать новую задачу.</summary>
+    /// <exception cref="ArgumentException">Некорректные входные данные.</exception>
+    Task<int> CreateTaskAsync(TaskDto dto, int changedByUserId);
+
+    /// <summary>Получить задачу по идентификатору с участниками.</summary>
+    Task<TaskView?> GetTaskByIdAsync(int taskId);
+
+    /// <summary>Получить все задачи проекта.</summary>
+    Task<List<TaskView>> GetAllTasksAsync(int projectId);
+
+    /// <summary>Обновить поля задачи.</summary>
+    Task<bool> UpdateTaskAsync(int taskId, TaskDto dto, int changedByUserId);
+
+    /// <summary>Удалить задачу и все связанные записи (участники, комментарии, история).</summary>
+    Task<bool> DeleteTaskAsync(int taskId);
+
+    /// <summary>
+    /// Назначить участников задачи.
+    /// Основной исполнитель — ровно один. Соисполнителей и наблюдателей может быть несколько.
+    /// Сумма процентов вклада primary + co_executor должна быть ровно 100%.
+    /// </summary>
+    Task<ContributionCheckResult> AssignParticipantsAsync(
+        int taskId,
+        List<ParticipantAssignment> participants,
+        int changedByUserId);
+
+    /// <summary>Получить текущую проверку суммы долей вклада для задачи.</summary>
+    Task<ContributionCheckResult> CheckContributionAsync(int taskId);
+}

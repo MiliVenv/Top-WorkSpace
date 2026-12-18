@@ -1,0 +1,322 @@
+using Microsoft.Data.Sqlite;
+using Top.Workspace.Core.Data;
+using Top.Workspace.Core.Models;
+using Top.Workspace.Core.Validation;
+
+namespace Top.Workspace.Core.Services;
+
+/// <inheritdoc cref="ITaskService"/>
+public sealed class TaskService : ITaskService, IDisposable
+{
+    private readonly DatabaseConnection _db;
+    private readonly ContributionValidator _validator = new();
+
+    public TaskService(DatabaseConnection db)
+    {
+        _db = db;
+        _db.Open();
+    }
+
+    public async Task<int> CreateTaskAsync(TaskDto dto, int changedByUserId)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Title))
+            throw new ArgumentException("Название задачи не может быть пустым.", nameof(dto.Title));
+
+        const string sql = @"
+            INSERT INTO tasks (project_id, board_column_id, status_id, title, description,
+                               reporter_id, primary_assignee_id, priority, due_date, created_at, updated_at)
+            VALUES (@projectId, @boardColumnId, @statusId, @title, @description,
+                    @reporterId, @primaryAssigneeId, @priority, @dueDate, datetime('now'), datetime('now'));
+            SELECT last_insert_rowid();";
+
+        using var cmd = _db.Connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@projectId", dto.ProjectId);
+        cmd.Parameters.AddWithValue("@boardColumnId", (object?)dto.BoardColumnId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@statusId", dto.StatusId);
+        cmd.Parameters.AddWithValue("@title", dto.Title);
+        cmd.Parameters.AddWithValue("@description", (object?)dto.Description ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@reporterId", dto.ReporterId);
+        cmd.Parameters.AddWithValue("@primaryAssigneeId", (object?)dto.PrimaryAssigneeId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@priority", dto.Priority);
+        cmd.Parameters.AddWithValue("@dueDate", (object?)dto.DueDate ?? DBNull.Value);
+
+        var id = Convert.ToInt32(await cmd.ExecuteScalarAsync());
+
+        // Запись в историю создания
+        await WriteHistoryAsync(id, changedByUserId, "created", null, $"Задача создана: {dto.Title}");
+
+        return id;
+    }
+
+    public async Task<TaskView?> GetTaskByIdAsync(int taskId)
+    {
+        const string sql = @"
+            SELECT t.id, t.project_id, t.board_column_id, t.status_id,
+                   ts.code AS status_code, ts.name AS status_name,
+                   t.title, t.description, t.reporter_id,
+                   u1.login AS reporter_login,
+                   t.primary_assignee_id,
+                   u2.login AS primary_assignee_login,
+                   t.priority, t.due_date, t.created_at, t.updated_at
+            FROM tasks t
+            JOIN task_statuses ts ON ts.id = t.status_id
+            LEFT JOIN users u1 ON u1.id = t.reporter_id
+            LEFT JOIN users u2 ON u2.id = t.primary_assignee_id
+            WHERE t.id = @id";
+
+        using var cmd = _db.Connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@id", taskId);
+
+        using var reader = await cmd.ExecuteReaderAsync();
+        if (!await reader.ReadAsync())
+            return null;
+
+        var view = new TaskView
+        {
+            Id = reader.GetInt32(reader.GetOrdinal("id")),
+            ProjectId = reader.GetInt32(reader.GetOrdinal("project_id")),
+            BoardColumnId = reader.IsDBNull(reader.GetOrdinal("board_column_id")) ? null : reader.GetInt32(reader.GetOrdinal("board_column_id")),
+            StatusId = reader.GetInt32(reader.GetOrdinal("status_id")),
+            StatusCode = reader.GetString(reader.GetOrdinal("status_code")),
+            StatusName = reader.GetString(reader.GetOrdinal("status_name")),
+            Title = reader.GetString(reader.GetOrdinal("title")),
+            Description = reader.IsDBNull(reader.GetOrdinal("description")) ? null : reader.GetString(reader.GetOrdinal("description")),
+            ReporterId = reader.GetInt32(reader.GetOrdinal("reporter_id")),
+            ReporterLogin = reader.GetString(reader.GetOrdinal("reporter_login")),
+            PrimaryAssigneeId = reader.IsDBNull(reader.GetOrdinal("primary_assignee_id")) ? null : reader.GetInt32(reader.GetOrdinal("primary_assignee_id")),
+            PrimaryAssigneeLogin = reader.IsDBNull(reader.GetOrdinal("primary_assignee_login")) ? null : reader.GetString(reader.GetOrdinal("primary_assignee_login")),
+            Priority = reader.GetString(reader.GetOrdinal("priority")),
+            DueDate = reader.IsDBNull(reader.GetOrdinal("due_date")) ? null : reader.GetString(reader.GetOrdinal("due_date")),
+            CreatedAt = reader.GetString(reader.GetOrdinal("created_at")),
+            UpdatedAt = reader.GetString(reader.GetOrdinal("updated_at")),
+        };
+
+        // Участники
+        const string partSql = @"
+            SELECT tp.user_id, u.login, u.full_name, tp.participant_role, tp.contribution_pct
+            FROM task_participants tp
+            JOIN users u ON u.id = tp.user_id
+            WHERE tp.task_id = @taskId";
+
+        using var partCmd = _db.Connection.CreateCommand();
+        partCmd.CommandText = partSql;
+        partCmd.Parameters.AddWithValue("@taskId", taskId);
+
+        using var partReader = await partCmd.ExecuteReaderAsync();
+        while (await partReader.ReadAsync())
+        {
+            view.Participants.Add(new TaskParticipantView
+            {
+                UserId = partReader.GetInt32(partReader.GetOrdinal("user_id")),
+                UserLogin = partReader.GetString(partReader.GetOrdinal("login")),
+                UserFullName = partReader.GetString(partReader.GetOrdinal("full_name")),
+                ParticipantRole = partReader.GetString(partReader.GetOrdinal("participant_role")),
+                ContributionPct = partReader.IsDBNull(partReader.GetOrdinal("contribution_pct"))
+                    ? null
+                    : partReader.GetDecimal(partReader.GetOrdinal("contribution_pct"))
+            });
+        }
+
+        return view;
+    }
+
+    public async Task<List<TaskView>> GetAllTasksAsync(int projectId)
+    {
+        const string sql = @"
+            SELECT t.id, t.status_id, ts.code AS status_code, ts.name AS status_name,
+                   t.title, t.reporter_id, u1.login AS reporter_login,
+                   t.primary_assignee_id, u2.login AS primary_assignee_login,
+                   t.priority, t.created_at
+            FROM tasks t
+            JOIN task_statuses ts ON ts.id = t.status_id
+            LEFT JOIN users u1 ON u1.id = t.reporter_id
+            LEFT JOIN users u2 ON u2.id = t.primary_assignee_id
+            WHERE t.project_id = @projectId
+            ORDER BY t.created_at DESC";
+
+        using var cmd = _db.Connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@projectId", projectId);
+
+        using var reader = await cmd.ExecuteReaderAsync();
+        var list = new List<TaskView>();
+        while (await reader.ReadAsync())
+        {
+            list.Add(new TaskView
+            {
+                Id = reader.GetInt32(reader.GetOrdinal("id")),
+                ProjectId = projectId,
+                StatusId = reader.GetInt32(reader.GetOrdinal("status_id")),
+                StatusCode = reader.GetString(reader.GetOrdinal("status_code")),
+                StatusName = reader.GetString(reader.GetOrdinal("status_name")),
+                Title = reader.GetString(reader.GetOrdinal("title")),
+                ReporterId = reader.GetInt32(reader.GetOrdinal("reporter_id")),
+                ReporterLogin = reader.GetString(reader.GetOrdinal("reporter_login")),
+                PrimaryAssigneeId = reader.IsDBNull(reader.GetOrdinal("primary_assignee_id")) ? null : reader.GetInt32(reader.GetOrdinal("primary_assignee_id")),
+                PrimaryAssigneeLogin = reader.IsDBNull(reader.GetOrdinal("primary_assignee_login")) ? null : reader.GetString(reader.GetOrdinal("primary_assignee_login")),
+                Priority = reader.GetString(reader.GetOrdinal("priority")),
+                CreatedAt = reader.GetString(reader.GetOrdinal("created_at")),
+                Participants = new()
+            });
+        }
+        return list;
+    }
+
+    public async Task<bool> UpdateTaskAsync(int taskId, TaskDto dto, int changedByUserId)
+    {
+        var existing = await GetTaskByIdAsync(taskId);
+        if (existing is null)
+            return false;
+
+        var changes = new List<(string Field, string? OldValue, string? NewValue)>();
+
+        if (existing.Title != dto.Title) changes.Add(("title", existing.Title, dto.Title));
+        if (existing.Description != dto.Description) changes.Add(("description", existing.Description, dto.Description));
+        if (existing.StatusId != dto.StatusId) changes.Add(("status_id", existing.StatusId.ToString(), dto.StatusId.ToString()));
+        if (existing.BoardColumnId != dto.BoardColumnId)
+            changes.Add(("board_column_id", existing.BoardColumnId?.ToString(), dto.BoardColumnId?.ToString()));
+        if (existing.PrimaryAssigneeId != dto.PrimaryAssigneeId)
+            changes.Add(("primary_assignee_id", existing.PrimaryAssigneeId?.ToString(), dto.PrimaryAssigneeId?.ToString()));
+        if (existing.Priority != dto.Priority) changes.Add(("priority", existing.Priority, dto.Priority));
+        if (existing.DueDate != dto.DueDate) changes.Add(("due_date", existing.DueDate, dto.DueDate));
+
+        const string sql = @"
+            UPDATE tasks
+            SET board_column_id = @boardColumnId,
+                status_id = @statusId,
+                title = @title,
+                description = @description,
+                primary_assignee_id = @primaryAssigneeId,
+                priority = @priority,
+                due_date = @dueDate,
+                updated_at = datetime('now')
+            WHERE id = @id";
+
+        using var cmd = _db.Connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@id", taskId);
+        cmd.Parameters.AddWithValue("@boardColumnId", (object?)dto.BoardColumnId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@statusId", dto.StatusId);
+        cmd.Parameters.AddWithValue("@title", dto.Title);
+        cmd.Parameters.AddWithValue("@description", (object?)dto.Description ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@primaryAssigneeId", (object?)dto.PrimaryAssigneeId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@priority", dto.Priority);
+        cmd.Parameters.AddWithValue("@dueDate", (object?)dto.DueDate ?? DBNull.Value);
+
+        var rows = await cmd.ExecuteNonQueryAsync();
+
+        foreach (var (field, oldVal, newVal) in changes)
+        {
+            await WriteHistoryAsync(taskId, changedByUserId, field, oldVal, newVal);
+        }
+
+        return rows > 0;
+    }
+
+    public async Task<bool> DeleteTaskAsync(int taskId)
+    {
+        // При каскадном удалении SQLite автоматически удалит task_participants, task_comments, task_history
+        const string sql = "DELETE FROM tasks WHERE id = @id";
+        using var cmd = _db.Connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@id", taskId);
+        var rows = await cmd.ExecuteNonQueryAsync();
+        return rows > 0;
+    }
+
+    public async Task<ContributionCheckResult> AssignParticipantsAsync(
+        int taskId,
+        List<ParticipantAssignment> participants,
+        int changedByUserId)
+    {
+        // Сначала валидируем — если не прошло, старые участники остаются нетронутыми
+        var check = _validator.Validate(participants);
+        if (!check.IsValid)
+            return check;
+
+        // Удаляем старых участников
+        using (var delCmd = _db.Connection.CreateCommand())
+        {
+            delCmd.CommandText = "DELETE FROM task_participants WHERE task_id = @taskId";
+            delCmd.Parameters.AddWithValue("@taskId", taskId);
+            await delCmd.ExecuteNonQueryAsync();
+        }
+
+        // Вставляем новых участников
+        foreach (var p in participants)
+        {
+            const string sql = @"
+                INSERT INTO task_participants (task_id, user_id, participant_role, contribution_pct)
+                VALUES (@taskId, @userId, @role, @pct)";
+            using var cmd = _db.Connection.CreateCommand();
+            cmd.CommandText = sql;
+            cmd.Parameters.AddWithValue("@taskId", taskId);
+            cmd.Parameters.AddWithValue("@userId", p.UserId);
+            cmd.Parameters.AddWithValue("@role", p.ParticipantRole);
+            cmd.Parameters.AddWithValue("@pct", (object?)p.ContributionPct ?? DBNull.Value);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        // История изменения состава участников
+        await WriteHistoryAsync(taskId, changedByUserId, "participants", null,
+            $"Обновлён состав участников: {participants.Count} человек");
+
+        return check;
+    }
+
+    public async Task<ContributionCheckResult> CheckContributionAsync(int taskId)
+    {
+        const string sql = @"
+            SELECT task_id, total_pct, check_status
+            FROM v_task_contribution_check
+            WHERE task_id = @taskId";
+
+        using var cmd = _db.Connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@taskId", taskId);
+
+        using var reader = await cmd.ExecuteReaderAsync();
+        if (!await reader.ReadAsync())
+        {
+            return new ContributionCheckResult
+            {
+                IsValid = false,
+                TotalPercent = 0,
+                ErrorMessage = "Задача не найдена"
+            };
+        }
+
+        var total = reader.GetDecimal(reader.GetOrdinal("total_pct"));
+        var status = reader.GetString(reader.GetOrdinal("check_status"));
+
+        return new ContributionCheckResult
+        {
+            IsValid = status == "OK",
+            TotalPercent = total,
+            ErrorMessage = status == "OK" ? null : $"Сумма долей = {total}%, требуется 100%"
+        };
+    }
+
+    private async Task WriteHistoryAsync(int taskId, int? changedBy, string fieldName, string? oldValue, string? newValue)
+    {
+        const string sql = @"
+            INSERT INTO task_history (task_id, changed_by, field_name, old_value, new_value, changed_at)
+            VALUES (@taskId, @changedBy, @fieldName, @oldValue, @newValue, datetime('now'))";
+
+        using var cmd = _db.Connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@taskId", taskId);
+        cmd.Parameters.AddWithValue("@changedBy", (object?)changedBy ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@fieldName", fieldName);
+        cmd.Parameters.AddWithValue("@oldValue", (object?)oldValue ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@newValue", (object?)newValue ?? DBNull.Value);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    public void Dispose()
+    {
+        _db.Dispose();
+    }
+}
