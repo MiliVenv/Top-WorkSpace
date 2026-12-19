@@ -41,6 +41,15 @@ public interface ITaskService
     /// <summary>Получить все теги.</summary>
     Task<List<TagView>> GetAllTagsAsync();
 
+    /// <summary>Переместить задачу в колонку Kanban (обновляет board_column_id и status_id).</summary>
+    Task<bool> MoveTaskToColumnAsync(int taskId, int columnId, int statusId, int changedByUserId);
+
+    /// <summary>Добавить комментарий к задаче.</summary>
+    Task<bool> AddCommentAsync(int taskId, int authorId, string body);
+
+    /// <summary>Получить список комментариев к задаче.</summary>
+    Task<List<string>> GetCommentsAsync(int taskId);
+
     /// <summary>Получить связи проект-команда.</summary>
     Task<List<ProjectTeamView>> GetProjectTeamsAsync();
 }

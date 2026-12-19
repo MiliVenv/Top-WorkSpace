@@ -83,4 +83,40 @@ Console.WriteLine($"Теги: {string.Join(", ", task?.Tags ?? Enumerable.Empty<
 var viewCheck = await svc.CheckContributionAsync(taskId);
 Console.WriteLine($"\n[БД] Проверка суммы: {(viewCheck.IsValid ? "OK" : "INVALID")}, {viewCheck.TotalPercent}%");
 
-Console.WriteLine("\n=== Готово ===");
+// === День 2: Канбан-доска и комментарии ===
+Console.WriteLine("\n--- День 2: Перемещение задачи и комментарии ---");
+
+// 1. Перемещение задачи в другую колонку
+// СurrTaskId = 4 (создана на Дне 1), перемещаем в колонку "Ревью" (id=3), статус "На проверке" (id=3)
+var moveResult = await svc.MoveTaskToColumnAsync(taskId: 4, columnId: 3, statusId: 3, changedByUserId: 2);
+Console.WriteLine(moveResult
+    ? "[OK] Задача перемещена в колонку 'Ревью', статус обновлен"
+    : "[FAIL] Не удалось переместить задачу");
+
+// 2. Проверяем, что участники сохранились после перемещения
+var taskAfterMove = await svc.GetTaskByIdAsync(4);
+Console.WriteLine($"[Проверка] Участников после перемещения: {taskAfterMove?.Participants.Count} (должно быть 3)");
+
+// 3. Добавление комментария
+var commentResult = await svc.AddCommentAsync(taskId: 4, authorId: 2, body: "Начата работа по доске Kanban");
+Console.WriteLine(commentResult
+    ? "[OK] Комментарий добавлен"
+    : "[FAIL] Не удалось добавить комментарий");
+
+// 4. Получение списка комментариев
+var comments = await svc.GetCommentsAsync(taskId: 4);
+Console.WriteLine($"Комментарии к задаче: {string.Join(" | ", comments)}");
+
+// 5. Полная информация о задаче
+var updatedTask = await svc.GetTaskByIdAsync(4);
+Console.WriteLine("\n--- Обновленная задача ---");
+Console.WriteLine($"Id: {updatedTask?.Id}, Название: {updatedTask?.Title}, Статус: {updatedTask?.StatusName}");
+Console.WriteLine($"Колонка: {updatedTask?.BoardColumnId}");
+Console.WriteLine($"Участники: {string.Join(", ", updatedTask?.Participants.Select(p => $"{p.UserLogin} ({p.ParticipantRole})={p.ContributionPct}%") ?? Enumerable.Empty<string>())}");
+Console.WriteLine($"Комментарии: {string.Join(" | ", updatedTask?.Tags ?? Enumerable.Empty<string>())}"); // Tags shown from creation
+
+// 6. Проверка суммы вклада
+var dbCheck = await svc.CheckContributionAsync(4);
+Console.WriteLine($"\n[БД] Сумма долей: {(dbCheck.IsValid ? "OK" : "INVALID")}, {dbCheck.TotalPercent}%");
+
+Console.WriteLine("\n=== Готово (День 2) ===");

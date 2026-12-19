@@ -391,6 +391,82 @@ public sealed class TaskService : ITaskService, IDisposable
         return list;
     }
 
+    public async Task<bool> MoveTaskToColumnAsync(int taskId, int columnId, int statusId, int changedByUserId)
+    {
+        // Сохраняем старый статус для истории
+        var existingTask = await GetTaskByIdAsync(taskId);
+        if (existingTask is null)
+            return false;
+
+        var oldStatusId = existingTask.StatusId;
+        var oldBoardColumnId = existingTask.BoardColumnId;
+
+        const string sql = @"
+            UPDATE tasks
+            SET board_column_id = @columnId,
+                status_id = @statusId,
+                updated_at = datetime('now')
+            WHERE id = @taskId";
+
+        using var cmd = _db.Connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@taskId", taskId);
+        cmd.Parameters.AddWithValue("@columnId", (object?)columnId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@statusId", statusId);
+        var rows = await cmd.ExecuteNonQueryAsync();
+
+        if (rows > 0)
+        {
+            // История изменения статуса и колонки
+            await WriteHistoryAsync(taskId, changedByUserId, "status_id", oldStatusId.ToString(), statusId.ToString());
+            await WriteHistoryAsync(taskId, changedByUserId, "board_column_id", oldBoardColumnId?.ToString(), columnId.ToString());
+        }
+
+        return rows > 0;
+    }
+
+    public async Task<bool> AddCommentAsync(int taskId, int authorId, string body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+            return false;
+
+        const string sql = @"
+            INSERT INTO task_comments (task_id, author_id, body, created_at)
+            VALUES (@taskId, @authorId, @body, datetime('now'))";
+
+        using var cmd = _db.Connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@taskId", taskId);
+        cmd.Parameters.AddWithValue("@authorId", authorId);
+        cmd.Parameters.AddWithValue("@body", body);
+        var rows = await cmd.ExecuteNonQueryAsync();
+
+        if (rows > 0)
+        {
+            await WriteHistoryAsync(taskId, authorId, "comment_added", null, $"Добавлен комментарий: {body}");
+        }
+
+        return rows > 0;
+    }
+
+    public async Task<List<string>> GetCommentsAsync(int taskId)
+    {
+        const string sql = @"
+            SELECT body FROM task_comments WHERE task_id = @taskId ORDER BY created_at";
+
+        using var cmd = _db.Connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@taskId", taskId);
+
+        using var reader = await cmd.ExecuteReaderAsync();
+        var list = new List<string>();
+        while (await reader.ReadAsync())
+        {
+            list.Add(reader.GetString(reader.GetOrdinal("body")));
+        }
+        return list;
+    }
+
     private async Task LoadParticipantsAsync(TaskView view, int taskId)
     {
         const string partSql = @"
