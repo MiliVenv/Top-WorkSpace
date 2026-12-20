@@ -391,6 +391,178 @@ public sealed class TaskService : ITaskService, IDisposable
         return list;
     }
 
+    public async Task<List<TaskView>> SearchTasksAsync(string query)
+    {
+        const string sql = @"
+            SELECT t.id, t.status_id, ts.code AS status_code, ts.name AS status_name,
+                   t.title, t.reporter_id, u1.login AS reporter_login,
+                   t.primary_assignee_id, u2.login AS primary_assignee_login,
+                   t.priority, t.due_date, t.created_at
+            FROM tasks t
+            JOIN task_statuses ts ON ts.id = t.status_id
+            LEFT JOIN users u1 ON u1.id = t.reporter_id
+            LEFT JOIN users u2 ON u2.id = t.primary_assignee_id
+            WHERE t.title LIKE @query OR t.description LIKE @query";
+
+        using var cmd = _db.Connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@query", $"%{query}%");
+
+        using var reader = await cmd.ExecuteReaderAsync();
+        var list = new List<TaskView>();
+        while (await reader.ReadAsync())
+        {
+            list.Add(new TaskView
+            {
+                Id = reader.GetInt32(reader.GetOrdinal("id")),
+                ProjectId = 0,
+                StatusId = reader.GetInt32(reader.GetOrdinal("status_id")),
+                StatusCode = reader.GetString(reader.GetOrdinal("status_code")),
+                StatusName = reader.GetString(reader.GetOrdinal("status_name")),
+                Title = reader.GetString(reader.GetOrdinal("title")),
+                ReporterId = reader.GetInt32(reader.GetOrdinal("reporter_id")),
+                ReporterLogin = reader.GetString(reader.GetOrdinal("reporter_login")),
+                PrimaryAssigneeId = reader.IsDBNull(reader.GetOrdinal("primary_assignee_id")) ? null : reader.GetInt32(reader.GetOrdinal("primary_assignee_id")),
+                PrimaryAssigneeLogin = reader.IsDBNull(reader.GetOrdinal("primary_assignee_login")) ? null : reader.GetString(reader.GetOrdinal("primary_assignee_login")),
+                Priority = reader.GetString(reader.GetOrdinal("priority")),
+                DueDate = reader.IsDBNull(reader.GetOrdinal("due_date")) ? null : reader.GetString(reader.GetOrdinal("due_date")),
+                CreatedAt = reader.GetString(reader.GetOrdinal("created_at")),
+                Participants = new(),
+                Tags = new()
+            });
+        }
+        return list;
+    }
+
+    public async Task<List<TaskView>> FilterByAssigneeAsync(int userId)
+    {
+        const string sql = @"
+            SELECT t.id, t.status_id, ts.code AS status_code, ts.name AS status_name,
+                   t.title, t.reporter_id, u1.login AS reporter_login,
+                   t.primary_assignee_id, u2.login AS primary_assignee_login,
+                   t.priority, t.due_date, t.created_at
+            FROM tasks t
+            JOIN task_statuses ts ON ts.id = t.status_id
+            LEFT JOIN users u1 ON u1.id = t.reporter_id
+            LEFT JOIN users u2 ON u2.id = t.primary_assignee_id
+            WHERE t.primary_assignee_id = @userId";
+
+        using var cmd = _db.Connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@userId", userId);
+
+        using var reader = await cmd.ExecuteReaderAsync();
+        var list = new List<TaskView>();
+        while (await reader.ReadAsync())
+        {
+            list.Add(new TaskView
+            {
+                Id = reader.GetInt32(reader.GetOrdinal("id")),
+                ProjectId = 0,
+                StatusId = reader.GetInt32(reader.GetOrdinal("status_id")),
+                StatusCode = reader.GetString(reader.GetOrdinal("status_code")),
+                StatusName = reader.GetString(reader.GetOrdinal("status_name")),
+                Title = reader.GetString(reader.GetOrdinal("title")),
+                ReporterId = reader.GetInt32(reader.GetOrdinal("reporter_id")),
+                ReporterLogin = reader.GetString(reader.GetOrdinal("reporter_login")),
+                PrimaryAssigneeId = reader.IsDBNull(reader.GetOrdinal("primary_assignee_id")) ? null : reader.GetInt32(reader.GetOrdinal("primary_assignee_id")),
+                PrimaryAssigneeLogin = reader.IsDBNull(reader.GetOrdinal("primary_assignee_login")) ? null : reader.GetString(reader.GetOrdinal("primary_assignee_login")),
+                Priority = reader.GetString(reader.GetOrdinal("priority")),
+                DueDate = reader.IsDBNull(reader.GetOrdinal("due_date")) ? null : reader.GetString(reader.GetOrdinal("due_date")),
+                CreatedAt = reader.GetString(reader.GetOrdinal("created_at")),
+                Participants = new(),
+                Tags = new()
+            });
+        }
+        return list;
+    }
+
+    public async Task<List<TaskView>> FilterByPriorityAsync(string priority)
+    {
+        const string sql = @"
+            SELECT t.id, t.status_id, ts.code AS status_code, ts.name AS status_name,
+                   t.title, t.reporter_id, u1.login AS reporter_login,
+                   t.primary_assignee_id, u2.login AS primary_assignee_login,
+                   t.priority, t.due_date, t.created_at
+            FROM tasks t
+            JOIN task_statuses ts ON ts.id = t.status_id
+            LEFT JOIN users u1 ON u1.id = t.reporter_id
+            LEFT JOIN users u2 ON u2.id = t.primary_assignee_id
+            WHERE t.priority = @priority";
+
+        using var cmd = _db.Connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@priority", priority);
+
+        using var reader = await cmd.ExecuteReaderAsync();
+        var list = new List<TaskView>();
+        while (await reader.ReadAsync())
+        {
+            list.Add(new TaskView
+            {
+                Id = reader.GetInt32(reader.GetOrdinal("id")),
+                ProjectId = 0,
+                StatusId = reader.GetInt32(reader.GetOrdinal("status_id")),
+                StatusCode = reader.GetString(reader.GetOrdinal("status_code")),
+                StatusName = reader.GetString(reader.GetOrdinal("status_name")),
+                Title = reader.GetString(reader.GetOrdinal("title")),
+                ReporterId = reader.GetInt32(reader.GetOrdinal("reporter_id")),
+                ReporterLogin = reader.GetString(reader.GetOrdinal("reporter_login")),
+                PrimaryAssigneeId = reader.IsDBNull(reader.GetOrdinal("primary_assignee_id")) ? null : reader.GetInt32(reader.GetOrdinal("primary_assignee_id")),
+                PrimaryAssigneeLogin = reader.IsDBNull(reader.GetOrdinal("primary_assignee_login")) ? null : reader.GetString(reader.GetOrdinal("primary_assignee_login")),
+                Priority = reader.GetString(reader.GetOrdinal("priority")),
+                DueDate = reader.IsDBNull(reader.GetOrdinal("due_date")) ? null : reader.GetString(reader.GetOrdinal("due_date")),
+                CreatedAt = reader.GetString(reader.GetOrdinal("created_at")),
+                Participants = new(),
+                Tags = new()
+            });
+        }
+        return list;
+    }
+
+    public async Task<List<TaskView>> FilterByDueDateAsync(string dueDate)
+    {
+        const string sql = @"
+            SELECT t.id, t.status_id, ts.code AS status_code, ts.name AS status_name,
+                   t.title, t.reporter_id, u1.login AS reporter_login,
+                   t.primary_assignee_id, u2.login AS primary_assignee_login,
+                   t.priority, t.due_date, t.created_at
+            FROM tasks t
+            JOIN task_statuses ts ON ts.id = t.status_id
+            LEFT JOIN users u1 ON u1.id = t.reporter_id
+            LEFT JOIN users u2 ON u2.id = t.primary_assignee_id
+            WHERE t.due_date = @dueDate";
+
+        using var cmd = _db.Connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@dueDate", dueDate);
+
+        using var reader = await cmd.ExecuteReaderAsync();
+        var list = new List<TaskView>();
+        while (await reader.ReadAsync())
+        {
+            list.Add(new TaskView
+            {
+                Id = reader.GetInt32(reader.GetOrdinal("id")),
+                ProjectId = 0,
+                StatusId = reader.GetInt32(reader.GetOrdinal("status_id")),
+                StatusCode = reader.GetString(reader.GetOrdinal("status_code")),
+                StatusName = reader.GetString(reader.GetOrdinal("status_name")),
+                Title = reader.GetString(reader.GetOrdinal("title")),
+                ReporterId = reader.GetInt32(reader.GetOrdinal("reporter_id")),
+                ReporterLogin = reader.GetString(reader.GetOrdinal("reporter_login")),
+                PrimaryAssigneeId = reader.IsDBNull(reader.GetOrdinal("primary_assignee_id")) ? null : reader.GetInt32(reader.GetOrdinal("primary_assignee_id")),
+                PrimaryAssigneeLogin = reader.IsDBNull(reader.GetOrdinal("primary_assignee_login")) ? null : reader.GetString(reader.GetOrdinal("primary_assignee_login")),
+                Priority = reader.GetString(reader.GetOrdinal("priority")),
+                DueDate = reader.IsDBNull(reader.GetOrdinal("due_date")) ? null : reader.GetString(reader.GetOrdinal("due_date")),
+                CreatedAt = reader.GetString(reader.GetOrdinal("created_at")),
+                Participants = new(),
+                Tags = new()
+            });
+        }
+        return list;
+    }
+
     public async Task<bool> MoveTaskToColumnAsync(int taskId, int columnId, int statusId, int changedByUserId)
     {
         // Сохраняем старый статус для истории

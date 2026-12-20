@@ -119,4 +119,43 @@ Console.WriteLine($"Комментарии: {string.Join(" | ", updatedTask?.Tag
 var dbCheck = await svc.CheckContributionAsync(4);
 Console.WriteLine($"\n[БД] Сумма долей: {(dbCheck.IsValid ? "OK" : "INVALID")}, {dbCheck.TotalPercent}%");
 
-Console.WriteLine("\n=== Готово (День 2) ===");
+// === День 3: Поиск и фильтрация задач ===
+Console.WriteLine("\n--- День 3: Поиск и фильтрация ---");
+
+// 1. Поиск по ключевому слову
+var searchResults = await svc.SearchTasksAsync("Канбан");
+Console.WriteLine($"Поск по слову 'Канбан': найдено {searchResults.Count} задач");
+foreach (var t in searchResults.Take(3))
+{
+    Console.WriteLine($"  - {t.Title} (приоритет: {t.Priority})");
+}
+
+// 2. Фильтр по исполнителю (dev_one - Петров)
+var filteredByUser = await svc.FilterByAssigneeAsync(3);
+Console.WriteLine($"\nФильтр по исполнителю dev_one (3): найдено {filteredByUser.Count} задач");
+foreach (var t in filteredByUser)
+{
+    Console.WriteLine($"  - {t.Title} (статус: {t.StatusName})");
+}
+
+// 3. Фильтр по приоритету
+var filteredByPriority = await svc.FilterByPriorityAsync("high");
+Console.WriteLine($"\nФильтр по приоритету 'high': найдено {filteredByPriority.Count} задач");
+foreach (var t in filteredByPriority)
+{
+    Console.WriteLine($"  - {t.Title} (дата срока: {t.DueDate})");
+}
+
+// 4. Фильтр по дедлайну
+var filteredByDate = await svc.FilterByDueDateAsync("2026-12-22");
+Console.WriteLine($"\nФильтр по дедлайну '2026-12-22': найдено {filteredByDate.Count} задач");
+foreach (var t in filteredByDate)
+{
+    Console.WriteLine($"  - {t.Title}");
+}
+
+// 5. Проверка валидации после всех операций
+var finalCheck = await svc.CheckContributionAsync(4);
+Console.WriteLine($"\n[БД] Сумма долей: {(finalCheck.IsValid ? "OK" : "INVALID")}, {finalCheck.TotalPercent}%");
+
+Console.WriteLine("\n=== Готово (День 3) ===");

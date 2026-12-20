@@ -50,6 +50,18 @@ public interface ITaskService
     /// <summary>Получить список комментариев к задаче.</summary>
     Task<List<string>> GetCommentsAsync(int taskId);
 
+    /// <summary>Поиск задач по названию или описанию.</summary>
+    Task<List<TaskView>> SearchTasksAsync(string query);
+
+    /// <summary>Фильтр задач по исполнителю.</summary>
+    Task<List<TaskView>> FilterByAssigneeAsync(int userId);
+
+    /// <summary>Фильтр задач по приоритету.</summary>
+    Task<List<TaskView>> FilterByPriorityAsync(string priority);
+
+    /// <summary>Фильтр задач по сроку (дедлайну).</summary>
+    Task<List<TaskView>> FilterByDueDateAsync(string dueDate);
+
     /// <summary>Получить связи проект-команда.</summary>
     Task<List<ProjectTeamView>> GetProjectTeamsAsync();
 }
