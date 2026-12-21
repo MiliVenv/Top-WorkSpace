@@ -1,0 +1,44 @@
+<UserControl x:Class="Delta.Workspace.Views.SprintsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="8">
+      <TextBlock Text="Спринты" FontSize="30" FontWeight="SemiBold" Margin="0,0,0,14"/>
+      <TextBlock x:Name="Error" Foreground="#B42342" FontWeight="SemiBold" Margin="0,0,0,6"/>
+      <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,16">
+        <StackPanel>
+          <TextBlock Text="Планирование" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,8"/>
+          <WrapPanel>
+            <StackPanel Width="210" Margin="0,0,14,8"><TextBlock Text="Название"/><TextBox x:Name="NameBox"/></StackPanel>
+            <StackPanel Width="290" Margin="0,0,14,8"><TextBlock Text="Цель"/><TextBox x:Name="GoalBox"/></StackPanel>
+            <StackPanel Width="155" Margin="0,0,14,8"><TextBlock Text="Начало"/><DatePicker x:Name="StartDate"/></StackPanel>
+            <StackPanel Width="155" Margin="0,0,14,8"><TextBlock Text="Окончание"/><DatePicker x:Name="EndDate"/></StackPanel>
+          </WrapPanel>
+          <StackPanel Orientation="Horizontal"><Button x:Name="CreateButton" Content="Создать спринт" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="Create"/><Button x:Name="UpdateButton" Content="Сохранить параметры" Style="{StaticResource SecondaryButton}" Click="UpdateSprintClick"/></StackPanel>
+        </StackPanel>
+      </Border>
+      <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,16">
+        <StackPanel>
+          <TextBlock Text="Управление спринтом" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,10"/>
+          <TextBlock Text="Выберите спринт"/><ComboBox x:Name="SprintPicker" DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="SelectedSprint" MinWidth="280" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+          <TextBlock Text="Готовые элементы бэклога — можно выбрать несколько"/>
+          <ListBox x:Name="ItemPicker" DisplayMemberPath="Title" SelectedValuePath="Id" SelectionMode="Extended" MinHeight="90" MaxHeight="170" Margin="0,4,0,8"/>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><Button x:Name="AddButton" Content="Добавить выбранные" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="Add"/><Button x:Name="StartButton" Content="Запустить спринт" Style="{StaticResource PrimaryButton}" Click="Start"/></StackPanel>
+          <TextBlock x:Name="Summary" FontSize="16" FontWeight="SemiBold" Margin="0,2,0,8"/>
+          <TextBlock Text="Следующий спринт для переноса незавершённых задач"/><ComboBox x:Name="TargetPicker" DisplayMemberPath="Name" SelectedValuePath="Id" MinWidth="280" HorizontalAlignment="Left" Margin="0,3,0,8"/>
+          <Button x:Name="CompleteButton" Content="Завершить спринт" Style="{StaticResource DangerButton}" HorizontalAlignment="Left" Click="Complete"/>
+        </StackPanel>
+      </Border>
+      <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,16">
+        <StackPanel><TextBlock Text="Scrum-доска" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,10"/><TextBlock x:Name="BoardEmpty" Text="В выбранном спринте пока нет задач." Foreground="{DynamicResource Muted}"/><UniformGrid x:Name="Board" Columns="4"/></StackPanel>
+      </Border>
+      <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,16">
+        <StackPanel><TextBlock Text="Burndown: остаток Story Points" FontSize="19" FontWeight="SemiBold"/><TextBlock x:Name="ChartEmpty" Text="Данные появятся после запуска спринта." Foreground="{DynamicResource Muted}" Margin="0,8"/><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><Canvas x:Name="BurndownCanvas" Width="700" Height="220" Background="{DynamicResource PageBackground}"/></ScrollViewer><DataGrid x:Name="BurndownGrid" AutoGenerateColumns="False" IsReadOnly="True" Height="130" Margin="0,10,0,0"><DataGrid.Columns><DataGridTextColumn Header="Дата" Binding="{Binding RecordDate}" Width="*"/><DataGridTextColumn Header="Осталось SP" Binding="{Binding RemainingStoryPoints}" Width="*"/><DataGridTextColumn Header="Выполнено SP" Binding="{Binding CompletedStoryPoints}" Width="*"/><DataGridTextColumn Header="Осталось задач" Binding="{Binding RemainingTasksCount}" Width="*"/></DataGrid.Columns></DataGrid></StackPanel>
+      </Border>
+      <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,16">
+        <StackPanel><TextBlock Text="Завершённые спринты" FontSize="19" FontWeight="SemiBold"/><TextBlock x:Name="CompletedEmpty" Text="Завершённых спринтов пока нет." Foreground="{DynamicResource Muted}" Margin="0,8"/><DataGrid x:Name="CompletedGrid" AutoGenerateColumns="False" IsReadOnly="True" Height="160" Margin="0,8,0,0"><DataGrid.Columns><DataGridTextColumn Header="Спринт" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="Окончание" Binding="{Binding EndDate}" Width="*"/><DataGridTextColumn Header="План SP" Binding="{Binding PlannedStoryPoints}" Width="*"/><DataGridTextColumn Header="Готово SP" Binding="{Binding CompletedStoryPoints}" Width="*"/><DataGridTextColumn Header="Перенесено" Binding="{Binding CarriedOverItemsCount}" Width="*"/></DataGrid.Columns></DataGrid></StackPanel>
+      </Border>
+      <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="18">
+        <StackPanel><TextBlock Text="История изменений" FontSize="19" FontWeight="SemiBold"/><TextBlock x:Name="HistoryEmpty" Text="Истории изменений пока нет." Foreground="{DynamicResource Muted}" Margin="0,8"/><DataGrid x:Name="HistoryGrid" AutoGenerateColumns="False" IsReadOnly="True" Height="160" Margin="0,8,0,0"><DataGrid.Columns><DataGridTextColumn Header="Время" Binding="{Binding ChangedAt}" Width="*"/><DataGridTextColumn Header="Поле" Binding="{Binding FieldName}" Width="*"/><DataGridTextColumn Header="Было" Binding="{Binding OldValue}" Width="*"/><DataGridTextColumn Header="Стало" Binding="{Binding NewValue}" Width="*"/><DataGridTextColumn Header="Участник" Binding="{Binding FullName}" Width="*"/></DataGrid.Columns></DataGrid></StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

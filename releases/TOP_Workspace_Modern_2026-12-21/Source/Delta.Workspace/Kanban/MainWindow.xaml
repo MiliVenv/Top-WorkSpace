@@ -1,0 +1,12 @@
+<UserControl x:Class="Top.Workspace.Wpf.KanbanBoardView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Loaded="Window_Loaded" Unloaded="View_Unloaded">
+ <DockPanel>
+  <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" Padding="28,18" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+   <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <StackPanel><TextBlock Text="TOP WORKSPACE" FontSize="11" FontWeight="Bold" Foreground="#7779D9"/><TextBlock Text="Канбан-доска" FontSize="25" FontWeight="Bold" Foreground="#182230" Margin="0,3,0,0"/></StackPanel>
+    <Button Grid.Column="1" Content="＋  Новая задача" Background="#6557D8" Foreground="White" Padding="18,11" Click="Add_Click"/>
+   </Grid>
+  </Border>
+  <WrapPanel DockPanel.Dock="Top" Margin="28,18,28,8" VerticalAlignment="Center"><TextBlock x:Name="TaskCount" VerticalAlignment="Center" Foreground="#526178" Margin="0,0,20,0"/><TextBlock Text="Поиск" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBox x:Name="SearchBox" Width="210" TextChanged="Search_Changed" ToolTip="Поиск по названию или описанию" Margin="0,0,12,0"/><TextBlock Text="Приоритет" VerticalAlignment="Center" Margin="0,0,7,0"/><ComboBox x:Name="PriorityFilter" Width="120" SelectionChanged="Filter_Changed" Margin="0,0,12,0"><ComboBoxItem Content="Все" Tag="all" IsSelected="True"/><ComboBoxItem Content="Высокий" Tag="high"/><ComboBoxItem Content="Средний" Tag="medium"/><ComboBoxItem Content="Низкий" Tag="low"/></ComboBox><TextBlock Text="Исполнитель" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBox x:Name="AssigneeFilter" Width="125" TextChanged="Search_Changed" Margin="0,0,12,0"/><TextBlock Text="Срок до" VerticalAlignment="Center" Margin="0,0,7,0"/><DatePicker x:Name="DueFilter" Width="135" SelectedDateChanged="Due_Changed"/></WrapPanel>
+  <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Margin="20,10,20,20"><StackPanel x:Name="Board" Orientation="Horizontal"/></ScrollViewer>
+ </DockPanel>
+</UserControl>

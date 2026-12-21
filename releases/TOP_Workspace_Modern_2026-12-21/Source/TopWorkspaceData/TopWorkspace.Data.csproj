@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>TopWorkspace.Data</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Microsoft.EntityFrameworkCore.Abstractions"><HintPath>../lib/Microsoft.EntityFrameworkCore.Abstractions.dll</HintPath></Reference>
+    <Reference Include="Microsoft.EntityFrameworkCore"><HintPath>../lib/Microsoft.EntityFrameworkCore.dll</HintPath></Reference>
+    <Reference Include="Microsoft.EntityFrameworkCore.Relational"><HintPath>../lib/Microsoft.EntityFrameworkCore.Relational.dll</HintPath></Reference>
+    <Reference Include="Microsoft.EntityFrameworkCore.Sqlite"><HintPath>../lib/Microsoft.EntityFrameworkCore.Sqlite.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Extensions.Caching.Abstractions"><HintPath>../lib/Microsoft.Extensions.Caching.Abstractions.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Extensions.Caching.Memory"><HintPath>../lib/Microsoft.Extensions.Caching.Memory.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Extensions.Configuration.Abstractions"><HintPath>../lib/Microsoft.Extensions.Configuration.Abstractions.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Extensions.DependencyInjection.Abstractions"><HintPath>../lib/Microsoft.Extensions.DependencyInjection.Abstractions.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Extensions.DependencyInjection"><HintPath>../lib/Microsoft.Extensions.DependencyInjection.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Extensions.DependencyModel"><HintPath>../lib/Microsoft.Extensions.DependencyModel.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions"><HintPath>../lib/Microsoft.Extensions.Logging.Abstractions.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Extensions.Logging"><HintPath>../lib/Microsoft.Extensions.Logging.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Extensions.Options"><HintPath>../lib/Microsoft.Extensions.Options.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Extensions.Primitives"><HintPath>../lib/Microsoft.Extensions.Primitives.dll</HintPath></Reference>
+  </ItemGroup>
+
+</Project>

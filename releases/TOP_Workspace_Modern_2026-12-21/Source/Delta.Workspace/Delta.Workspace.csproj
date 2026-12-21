@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>WinExe</OutputType>
+		<TargetFramework>net8.0-windows</TargetFramework>
+		<UseWPF>true</UseWPF>
+		<UseWindowsForms>true</UseWindowsForms>
+		<EnableWindowsTargeting>true</EnableWindowsTargeting>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<RootNamespace>Delta.Workspace</RootNamespace>
+	</PropertyGroup>
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
+		<Reference Include="Microsoft.EntityFrameworkCore.Abstractions"><HintPath>../lib/Microsoft.EntityFrameworkCore.Abstractions.dll</HintPath></Reference>
+		<Reference Include="Microsoft.EntityFrameworkCore"><HintPath>../lib/Microsoft.EntityFrameworkCore.dll</HintPath></Reference>
+		<Reference Include="Microsoft.EntityFrameworkCore.Relational"><HintPath>../lib/Microsoft.EntityFrameworkCore.Relational.dll</HintPath></Reference>
+		<Reference Include="Microsoft.EntityFrameworkCore.Sqlite"><HintPath>../lib/Microsoft.EntityFrameworkCore.Sqlite.dll</HintPath></Reference>
+		<Content Include="Data/seed.db" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+		<ProjectReference Include="../Top.Workspace.Core/Top.Workspace.Core.csproj" />
+		<ProjectReference Include="../TopWorkspaceData/TopWorkspace.Data.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+		<Using Remove="System.Windows.Forms" />
+		<Using Remove="System.Drawing" />
+	</ItemGroup>
+</Project>

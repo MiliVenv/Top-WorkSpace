@@ -1,0 +1,19 @@
+PRAGMA foreign_keys=ON;
+CREATE TABLE Users(Id INTEGER PRIMARY KEY,FullName TEXT NOT NULL);
+CREATE TABLE Projects(Id INTEGER PRIMARY KEY,Name TEXT NOT NULL);
+CREATE TABLE ScrumProjects(ProjectId INTEGER PRIMARY KEY REFERENCES Projects(Id),ProductOwnerUserId INTEGER NOT NULL REFERENCES Users(Id),ScrumMasterUserId INTEGER REFERENCES Users(Id));
+CREATE TABLE BacklogItems(Id INTEGER PRIMARY KEY,ProjectId INTEGER NOT NULL REFERENCES Projects(Id),TaskId INTEGER,Title TEXT NOT NULL,Description TEXT,AcceptanceCriteria TEXT,ItemType TEXT NOT NULL CHECK(ItemType IN('Story','Bug','Task')),Priority TEXT NOT NULL CHECK(Priority IN('Low','Medium','High')),StoryPoints INTEGER CHECK(StoryPoints>=0),Status TEXT NOT NULL CHECK(Status IN('New','Ready','InSprint','Done')),SortOrder INTEGER NOT NULL CHECK(SortOrder>0),CreatedByUserId INTEGER NOT NULL REFERENCES Users(Id),CreatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,IsArchived INTEGER NOT NULL DEFAULT 0,CHECK(Status='New' OR (StoryPoints IS NOT NULL AND trim(AcceptanceCriteria)<>'')));
+CREATE TABLE Sprints(Id INTEGER PRIMARY KEY,ProjectId INTEGER NOT NULL REFERENCES Projects(Id),Name TEXT NOT NULL,Goal TEXT,StartDate TEXT NOT NULL,EndDate TEXT NOT NULL,Status TEXT NOT NULL CHECK(Status IN('Planned','Active','Completed','Cancelled')),CreatedByUserId INTEGER NOT NULL REFERENCES Users(Id),CreatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,CHECK(EndDate>=StartDate));
+CREATE UNIQUE INDEX OneActive ON Sprints(ProjectId) WHERE Status='Active';
+CREATE TABLE SprintBacklogItems(Id INTEGER PRIMARY KEY,ProjectId INTEGER NOT NULL REFERENCES Projects(Id),SprintId INTEGER NOT NULL REFERENCES Sprints(Id),BacklogItemId INTEGER NOT NULL REFERENCES BacklogItems(Id),StoryPointsAtPlanning INTEGER NOT NULL CHECK(StoryPointsAtPlanning>=0),SortOrder INTEGER NOT NULL,AddedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,RemovedAt TEXT,IsCurrentPlacement INTEGER NOT NULL DEFAULT 1,BoardStatus TEXT NOT NULL DEFAULT 'не начат' CHECK(BoardStatus IN('не начат','в работе','на проверке','выполнен')),AssigneeUserId INTEGER REFERENCES Users(Id));
+CREATE UNIQUE INDEX OnePlacement ON SprintBacklogItems(BacklogItemId) WHERE IsCurrentPlacement=1;
+CREATE TABLE SprintItemHistory(Id INTEGER PRIMARY KEY,SprintBacklogItemId INTEGER NOT NULL REFERENCES SprintBacklogItems(Id),SprintId INTEGER NOT NULL REFERENCES Sprints(Id),ChangedByUserId INTEGER NOT NULL REFERENCES Users(Id),FieldName TEXT NOT NULL,OldValue TEXT,NewValue TEXT NOT NULL,ChangedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE SprintDailyBurndown(Id INTEGER PRIMARY KEY,SprintId INTEGER NOT NULL REFERENCES Sprints(Id),RecordDate TEXT NOT NULL,RemainingStoryPoints INTEGER NOT NULL,CompletedStoryPoints INTEGER NOT NULL,RemainingTasksCount INTEGER NOT NULL,UNIQUE(SprintId,RecordDate));
+CREATE TABLE SprintSummaries(Id INTEGER PRIMARY KEY,SprintId INTEGER UNIQUE NOT NULL REFERENCES Sprints(Id),PlannedStoryPoints INTEGER NOT NULL,CompletedStoryPoints INTEGER NOT NULL,CarriedOverItemsCount INTEGER NOT NULL,CompletedItemsCount INTEGER NOT NULL,ClosedByUserId INTEGER NOT NULL REFERENCES Users(Id),ClosedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+INSERT INTO Users VALUES(1,'Илья Прокофьев'),(2,'Максим Щербанев'),(3,'Мачима Удомлап');
+INSERT INTO Projects VALUES(1,'TOP Workspace — Delta');
+INSERT INTO ScrumProjects VALUES(1,1,2);
+INSERT INTO BacklogItems(ProjectId,Title,Description,AcceptanceCriteria,ItemType,Priority,StoryPoints,Status,SortOrder,CreatedByUserId) VALUES
+(1,'Создать Product Backlog','Добавление элементов бэклога','Сохранение и отображение задачи','Story','High',5,'Ready',1,2),
+(1,'Планирование спринта','Создание спринта с датами','Спринт сохраняется','Story','High',8,'Ready',2,1),
+(1,'Проверка статусов','Перемещение задач по фиксированным колонкам','Статус сохраняется','Task','Medium',3,'Ready',3,1);
